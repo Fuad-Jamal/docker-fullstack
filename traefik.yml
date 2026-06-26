@@ -1,0 +1,29 @@
+http:
+  routers:
+    client:
+      rule: Host(`localhost`)
+      service: client
+
+    backend:
+      rule: "PathPrefix(`/api`)"
+      service: backend
+
+    phpmyadmin:
+      rule: "Host(`db.localhost`)"
+      service: phpmyadmin
+
+  services:
+    client:
+      loadBalancer:
+        servers:
+          - url: "http://client:5173"
+
+    backend:
+      loadBalancer:
+        servers:
+          - url: "http://backend:3000"
+
+    phpmyadmin:
+      loadBalancer:
+        servers:
+          - url: "http://phpmyadmin:80"

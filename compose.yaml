@@ -1,0 +1,79 @@
+services:
+  backend:
+    build:
+      context: .
+      target: backend-dev
+    command: node src/index.js  
+    ports:
+      - "3000:3000"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_USER: root
+      MYSQL_PASSWORD: pass123
+      MYSQL_DATABASE: todos
+      MYSQL_DB: todos
+    depends_on:
+      db:
+        condition: service_healthy    
+
+    restart: always
+  
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=PathPrefix(`/api`)"
+      - "traefik.http.services.backend.loadbalancer.server.port=3000"
+
+  db:
+    image: mysql:8
+    restart: always
+
+    environment:
+      MYSQL_ROOT_PASSWORD: pass123
+      MYSQL_DATABASE: todos
+    volumes:
+      - db_data:/var/lib/mysql
+
+
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -ppass123 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  client:
+    image: node:18
+    working_dir: /app
+    volumes:
+      - ./client:/app
+    command: sh -c "npm install && npm run dev -- --host"
+    depends_on:
+      - backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.client.rule=PathPrefix(`/`)"
+      - "traefik.http.services.client.loadbalancer.server.port=5173"
+  phpmyadmin:
+    image: phpmyadmin
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: pass123
+    depends_on:
+      - db
+
+  traefik:
+    image: traefik:v2.10
+    command:
+    - "--api.insecure=true"
+    - "--providers.file.filename=/etc/traefik/dynamic.yml"
+    - "--providers.docker=false"
+    - "--entrypoints.web.address=:80"
+    ports:
+    - "80:80"
+    - "8080:8080"
+    volumes:
+    - ./traefik.yml:/etc/traefik/dynamic.yml
+    
+
+volumes:
+  db_data:
